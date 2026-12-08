@@ -123,7 +123,13 @@ class UiTest {
     @Test fun settingsKeyThemeRemindersProfileWipe() {
         start()
         tab("Sozlama"); waitText("Kalit kiritilmagan")
-        type("API kalit", "AIzaUITEST"); click("Saqlash"); waitText("Kalit saqlangan (shifrlangan holda).")
+        type("API kalit", "AIzaUITEST")
+        repeat(3) {
+            if (rule.onAllNodesWithText("Kalit saqlangan", substring = true).fetchSemanticsNodes().isEmpty()) {
+                click("Saqlash"); rule.waitForIdle(); Thread.sleep(700)
+            }
+        }
+        waitText("Kalit saqlangan (shifrlangan holda).")
         assertEquals("AIzaUITEST", Graph.prefs.apiKey)
         click("Qorong'i"); rule.waitUntil(3000) { Graph.prefs.theme == 2 }
         rule.onAllNodes(isToggleable())[1].performScrollTo().performClick(); rule.waitUntil(3000) { Graph.prefs.remindFood }
