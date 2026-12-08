@@ -57,5 +57,5 @@ class Prefs(ctx: Context) {
     fun backupMap(): Map<String, Any> = mapOf("theme" to theme, "walk" to walkNotify, "rfood" to remindFood,
         "rwater" to remindWater, "rweigh" to remindWeigh, "model" to model) // API kalit kiritilmaydi
     fun clearAll() = sp.edit().clear().apply()
-    companion object { const val DEFAULT_MODEL = "gemini-3.8-flash" }
+    companion object { const val DEFAULT_MODEL = "gemini-3.5-flash-lite" }
 }

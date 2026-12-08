@@ -40,13 +40,14 @@ object GeminiClient {
             .put("responseSchema", schema()).put("temperature", 0.2))
         .toString()
 
-    const val FALLBACK_MODEL = "gemini-2.5-flash"
+    const val FALLBACK_MODEL = "gemini-flash-lite-latest"
+    val FALLBACKS = listOf(FALLBACK_MODEL, "gemini-3.8-flash")
     var retryDelayMs = 2000L
     @Volatile var lastModelUsed = ""
 
-    /** Server band (5xx) bo'lsa 3 marta urinadi: asosiy model ×2, keyin zaxira model. */
+    /** Server band (5xx) yoki javob kechiksa — keyingi zaxira modelga o'tadi. */
     suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis {
-        val models = listOf(model, model, FALLBACK_MODEL.takeIf { it != model } ?: model)
+        val models = (listOf(model) + FALLBACKS).distinct()
         var r: Analysis = Analysis.Fail(Analysis.Kind.OTHER)
         for ((i, m) in models.withIndex()) {
             lastModelUsed = m
@@ -62,7 +63,7 @@ object GeminiClient {
         try {
             val c = URL("$baseUrl/models/$model:generateContent")
                 .openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 60000; c.doOutput = true
+            c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 30000; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("x-goog-api-key", key)
             c.outputStream.use { it.write(buildBody(jpeg).toByteArray()) }
@@ -70,6 +71,8 @@ object GeminiClient {
             val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             c.disconnect()
             GeminiParser.parse(code, body)
+        } catch (e: java.net.SocketTimeoutException) {
+            Analysis.Fail(Analysis.Kind.BUSY, "vaqt tugadi")
         } catch (e: IOException) {
             Analysis.Fail(Analysis.Kind.NO_INTERNET, "${e.javaClass.simpleName}: ${e.message}".take(160))
         } catch (e: Exception) {
