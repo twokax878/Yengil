@@ -38,7 +38,7 @@ object Secure {
 
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("yengil", Context.MODE_PRIVATE)
-    var theme: Int get() = sp.getInt("theme", 0); set(v) = sp.edit().putInt("theme", v).apply() // 0 tizim,1 och,2 to'q
+    var theme: Int get() = sp.getInt("theme", 1); set(v) = sp.edit().putInt("theme", v).apply() // 0 tizim,1 yorug',2 qorong'i
     var walkNotify: Boolean get() = sp.getBoolean("walk", true); set(v) = sp.edit().putBoolean("walk", v).apply()
     var remindFood: Boolean get() = sp.getBoolean("rfood", false); set(v) = sp.edit().putBoolean("rfood", v).apply()
     var remindWater: Boolean get() = sp.getBoolean("rwater", false); set(v) = sp.edit().putBoolean("rwater", v).apply()

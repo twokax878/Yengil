@@ -1,6 +1,12 @@
 package com.yengil.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,33 +28,49 @@ fun DiaryScreen(norm: NormResult) {
     var adding by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Meal?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val total = meals.sumOf { it.kcal }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = 24)
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton({ day-- }) { Icon(Icons.Default.KeyboardArrowLeft, "Oldingi kun") }
-            Text(if (day == today()) "Bugun, ${dateStr(day)}" else dateStr(day), style = MaterialTheme.typography.titleMedium)
-            IconButton({ day++ }, enabled = day < today()) { Icon(Icons.Default.KeyboardArrowRight, "Keyingi kun") }
-        }
-        val total = meals.sumOf { it.kcal }
-        Text("Jami: ${f0(total)} / ${norm.kcal} kkal", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
-            MEAL_TYPES.forEachIndexed { t, title ->
-                val list = meals.filter { it.type == t }
-                item(key = "h$t") {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("$title · ${f0(list.sumOf { it.kcal })} kkal", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        FilledTonalIconButton({ adding = t }) { Icon(Icons.Default.Add, "Qo'shish") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text("Ovqat kundaligi", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        androidx.compose.foundation.lazy.LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items((today() - 29..today()).toList()) { d ->
+                val sel = d == day
+                Surface(Modifier.clickable { day = d }.tag("day$d"), shape = RoundedCornerShape(18.dp), color = if (sel) KcalC else MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(weekday(d), fontSize = 12.sp, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(dayNum(d), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (sel) Color.White else Color.Unspecified)
                     }
                 }
-                items(list, key = { it.id }) { m ->
-                    Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { editing = m }) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(m.name + if (m.approx) " (taxminiy)" else "", style = MaterialTheme.typography.bodyLarge)
-                                Text("${f0(m.grams)} g · ${f0(m.kcal)} kkal · O ${f0(m.protein)} Y ${f0(m.fat)} U ${f0(m.carbs)}", style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton({ Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id) } }) { Icon(Icons.Default.Delete, "O'chirish") }
+            }
+        }
+        Card2 {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Ring((total / norm.kcal).toFloat(), if (total <= norm.kcal) KcalC else RedC, size = 72.dp, stroke = 8.dp) {
+                    Text("${f0(total / norm.kcal * 100)}%", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                Column {
+                    Text("${f0(total)} / ${norm.kcal}", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                    Sub("kkal · ${dateStr(day)}")
+                }
+            }
+        }
+        MEAL_TYPES.forEachIndexed { t, title ->
+            val list = meals.filter { it.type == t }
+            Card2 {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(listOf("🌅", "☀️", "🌙", "🍎")[t] + " " + title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (list.isNotEmpty()) Pill("${f0(list.sumOf { it.kcal })} kkal", KcalC)
+                    FilledTonalIconButton({ adding = t }, Modifier.padding(start = 8.dp).tag("add$t")) { Icon(Icons.Default.Add, "Qo'shish") }
+                }
+                list.forEach { m ->
+                    Row(Modifier.fillMaxWidth().clickable { editing = m }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(m.name, fontWeight = FontWeight.SemiBold)
+                            Sub("${f0(m.grams)} g · O ${f0(m.protein)} Y ${f0(m.fat)} U ${f0(m.carbs)}")
                         }
+                        Text((if (m.approx) "≈ " else "") + f0(m.kcal), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        IconButton({ Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id) } }) { Icon(Icons.Default.Delete, "O'chirish", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }

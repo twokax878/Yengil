@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,11 +17,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.roundToInt
 
 private sealed class PhotoState {
     object Idle : PhotoState()
@@ -49,7 +59,10 @@ object PhotoFlow {
 @Composable
 fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
     val ctx = LocalContext.current
-    val meals by remember { Graph.dao.mealsOn(today()) }.collectAsState(initial = emptyList())
+    val d = today()
+    val meals by remember { Graph.dao.mealsOn(d) }.collectAsState(initial = emptyList())
+    val water by remember { Graph.dao.waterBetween(d, d) }.collectAsState(initial = emptyList())
+    val steps by remember { Graph.dao.stepsBetween(d, d) }.collectAsState(initial = emptyList())
     var state by remember { mutableStateOf<PhotoState>(PhotoState.Idle) }
     var camUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var editing by remember { mutableStateOf<Meal?>(null) }
@@ -73,69 +86,120 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
 
     val eaten = meals.sumOf { it.kcal }; val p = meals.sumOf { it.protein }; val fa = meals.sumOf { it.fat }; val c = meals.sumOf { it.carbs }
     val remain = norm.kcal - eaten
+    val ml = water.firstOrNull()?.ml ?: 0
+    val goalMl = (Math.round(profile.weightKg * 30 / 50.0) * 50).toInt()
+    val stepsN = steps.firstOrNull()?.steps ?: 0
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        Text("Salom, ${profile.name}!", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        Section("Bugun") {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text("Salom, ${profile.name} 👋", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+
+        Card2 {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Ring(eaten.toFloat() / norm.kcal, if (remain >= 0) KcalC else RedC, size = 220.dp, stroke = 22.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CountText(Math.abs(remain).roundToInt(), 46, Modifier.tag("remain"), if (remain >= 0) Color.Unspecified else RedC)
+                        Sub(if (remain >= 0) "kkal qoldi" else "kkal oshdi")
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { Text("Yeyildi"); Text("${f0(eaten)} kkal", style = MaterialTheme.typography.titleLarge) }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(if (remain >= 0) "Qoldi" else "Oshdi")
-                    Text("${f0(kotlin.math.abs(remain))} kkal", style = MaterialTheme.typography.titleLarge,
-                        color = if (remain >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Pill("🍽 ${f0(eaten)} kkal", KcalC); Pill("🎯 ${norm.kcal} kkal", ProteinC)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                MacroBar("Oqsil", p, norm.protein, ProteinC, Modifier.weight(1f))
+                MacroBar("Yog'", fa, norm.fat, FatC, Modifier.weight(1f))
+                MacroBar("Uglevod", c, norm.carbs, CarbC, Modifier.weight(1f))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val busy = state == PhotoState.Loading
+            BigBtn("📷  Kamera", {
+                val f = File(ctx.cacheDir, "images").apply { mkdirs() }.let { File(it, "p_${System.currentTimeMillis()}.jpg") }
+                camUri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
+                take.launch(camUri!!)
+            }, Modifier.weight(1f).height(58.dp).tag("camera"), enabled = !busy)
+            BigBtn("🖼  Galereya", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                Modifier.weight(1f).height(58.dp).tag("gallery"), tonal = true, enabled = !busy)
+        }
+
+        AnimatedVisibility(state !is PhotoState.Idle, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Card2(color = if (state is PhotoState.Msg) RedC.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface) {
+                when (val s = state) {
+                    PhotoState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 4.dp); Text("Tahlil qilinmoqda…", fontWeight = FontWeight.SemiBold)
+                    }
+                    is PhotoState.Msg -> Text(s.text, color = RedC, fontWeight = FontWeight.Medium)
+                    is PhotoState.Done -> {
+                        val m = s.meal
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(m.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Sub("${f0(m.grams)} g · ${MEAL_TYPES[m.type]}")
+                            }
+                            Ring(m.kcal.toFloat() / norm.kcal, KcalC, size = 76.dp, stroke = 8.dp) { Text("${f0(m.kcal / norm.kcal * 100)}%", fontWeight = FontWeight.Bold) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill("${f0(m.kcal)} kkal", KcalC); Pill("O ${f0(m.protein)}", ProteinC); Pill("Y ${f0(m.fat)}", FatC); Pill("U ${f0(m.carbs)}", CarbC)
+                        }
+                        Pill("≈ taxminiy", FatC)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BigBtn("Tuzatish", { editing = m }, Modifier.weight(1f), tonal = true)
+                            BigBtn("Bekor qilish", {
+                                Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id); state = PhotoState.Idle }
+                            }, Modifier.weight(1f), tonal = true)
+                        }
+                    }
+                    PhotoState.Idle -> {}
                 }
             }
-            LinearProgressIndicator(progress = { (eaten / norm.kcal).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-            Text("Me'yor: ${norm.kcal} kkal", style = MaterialTheme.typography.bodySmall)
-            Text("Oqsil ${f0(p)}/${norm.protein} g · Yog' ${f0(fa)}/${norm.fat} g · Uglevod ${f0(c)}/${norm.carbs} g", style = MaterialTheme.typography.bodySmall)
         }
-        if (norm.noDeficitReasons.isNotEmpty()) Section("Muhim eslatma") {
-            Text("Sizga kaloriya taqchilligi (ochlik rejimi) qo'llanmadi, me'yor — vazningizni saqlash darajasida:")
-            norm.noDeficitReasons.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-            Text("Vazn tushirish haqida albatta shifokor bilan maslahatlashing.", style = MaterialTheme.typography.bodySmall)
-        } else if (norm.deficitPercent == 0) Section("Eslatma") {
-            Text("Xohlangan vazn hozirgidan past emas, shuning uchun me'yor vaznni saqlash darajasida.")
-        }
-        Section("Ovqatni suratga oling") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({
-                    val f = File(ctx.cacheDir, "images").apply { mkdirs() }.let { File(it, "p_${System.currentTimeMillis()}.jpg") }
-                    camUri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
-                    take.launch(camUri!!)
-                }, Modifier.weight(1f), enabled = state != PhotoState.Loading) { Text("Kamera") }
-                OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    Modifier.weight(1f), enabled = state != PhotoState.Loading) { Text("Galereya") }
-            }
-            when (val s = state) {
-                PhotoState.Idle -> Text("Natija taxminiy bo'ladi va darhol kundalikka yoziladi.", style = MaterialTheme.typography.bodySmall)
-                PhotoState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp)); Text("Tahlil qilinmoqda…")
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), shadowElevation = 2.dp) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("💧 Suv", fontWeight = FontWeight.Bold)
+                    Text("$ml / $goalMl ml", fontSize = 13.sp)
+                    LinearProgressIndicator({ (ml.toFloat() / goalMl).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = WaterC, trackColor = WaterC.copy(alpha = 0.18f))
+                    FilledTonalButton({ Graph.scope.launch { Graph.dao.putWater(WaterEntry(today(), ml + 250)) } }, Modifier.fillMaxWidth().tag("water250"), contentPadding = PaddingValues(0.dp)) { Text("+250") }
                 }
-                is PhotoState.Msg -> Text(s.text, color = MaterialTheme.colorScheme.error)
-                is PhotoState.Done -> {
-                    val m = s.meal
-                    Text("${m.name} — ${f0(m.grams)} g", style = MaterialTheme.typography.titleMedium)
-                    Text("${f0(m.kcal)} kkal · O ${f0(m.protein)} · Y ${f0(m.fat)} · U ${f0(m.carbs)}")
-                    Text("Kunlik me'yorning ${f0(m.kcal / norm.kcal * 100)}% i · taxminiy natija", style = MaterialTheme.typography.bodySmall)
-                    Text("Kundalikka ${MEAL_TYPES[m.type].lowercase()} sifatida yozildi.", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton({ editing = m }) { Text("Tuzatish") }
-                        OutlinedButton({
-                            Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id); state = PhotoState.Idle }
-                        }) { Text("Bekor qilish") }
+            }
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), shadowElevation = 2.dp) {
+                Column(Modifier.padding(16.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("👟 Qadam", fontWeight = FontWeight.Bold)
+                    Ring(stepsN / 10000f, StepC, size = 84.dp, stroke = 9.dp) { Text("$stepsN", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+                }
+            }
+        }
+
+        if (norm.noDeficitReasons.isNotEmpty()) Card2(color = FatC.copy(alpha = 0.12f)) {
+            Text("⚠ Vazn saqlash rejimi", fontWeight = FontWeight.Bold)
+            norm.noDeficitReasons.forEach { Text("• $it", fontSize = 13.sp) }
+            Text("Vazn tushirish haqida shifokor bilan maslahatlashing.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        val sug = remember(remain.toInt() / 20) { Tips.suggest(remain) }
+        if (sug.isNotEmpty()) {
+            Title("Nima yesam?", Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(sug) { (f, k) ->
+                    Surface(Modifier.clickable {
+                        Graph.scope.launch {
+                            val g = f.grams; val q = g / 100
+                            Graph.dao.addMeal(Meal(0, today(), System.currentTimeMillis(), defaultMealType(), f.name, g, f.kcal * q, f.p * q, f.f * q, f.c * q))
+                            android.widget.Toast.makeText(ctx, "Qo'shildi: ${f.name}", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }, shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Sub("${f0(f.grams)} g · $k kkal")
+                        }
                     }
                 }
             }
         }
-        Section("Qolgan kaloriyaga nima yesam bo'ladi?") {
-            val sug = remember(remain.toInt() / 20) { Tips.suggest(remain) }
-            if (sug.isEmpty()) Text(if (remain < 60) "Bugungi me'yor deyarli to'ldi. Suv yoki shakarsiz choy iching." else "—")
-            else sug.forEach { (f, k) -> Text("• ${f.name}, ${f0(f.grams)} g — $k kkal, oqsil ${f0(f.p * f.grams / 100)} g", style = MaterialTheme.typography.bodyMedium) }
-        }
-        Section("Maslahat") {
-            Text(Tips.adviceFor(tipIdx))
-            TextButton({ tipIdx++ }) { Text("Yana maslahat") }
-        }
+
+        Card2(Modifier.clickable { tipIdx++ }) { Text("💡 ${Tips.adviceFor(tipIdx)}", fontSize = 14.sp) }
     }
     editing?.let { m ->
         EditMealDialog(m, onDismiss = { editing = null }, onSave = { nm ->

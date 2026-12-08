@@ -11,11 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun HistoryScreen(profile: Profile, norm: NormResult) {
-    var off by rememberSaveable { mutableIntStateOf(0) } // 0 = oxirgi 7 kun
+    var off by rememberSaveable { mutableIntStateOf(0) }
     val to = today() - off * 7L; val from = to - 6
     val meals by remember(from) { Graph.dao.mealsBetween(from, to) }.collectAsState(initial = emptyList())
     val water by remember(from) { Graph.dao.waterBetween(from, to) }.collectAsState(initial = emptyList())
@@ -23,44 +25,43 @@ fun HistoryScreen(profile: Profile, norm: NormResult) {
     val works by remember(from) { Graph.dao.workoutsBetween(from, to) }.collectAsState(initial = emptyList())
     val weights by remember { Graph.dao.weights() }.collectAsState(initial = emptyList())
 
-    val perDay = (from..to).map { d -> d to meals.filter { it.day == d }.sumOf { it.kcal } }
-    val logged = perDay.filter { it.second > 0 }
-    val avg = if (logged.isEmpty()) 0.0 else logged.sumOf { it.second } / logged.size
-    val within = logged.count { it.second <= norm.kcal * 1.05 }
+    val days = (from..to).toList()
+    val perDay = days.map { d -> meals.filter { it.day == d }.sumOf { it.kcal } }
+    val logged = perDay.filter { it > 0 }
+    val avg = if (logged.isEmpty()) 0.0 else logged.sum() / logged.size
+    val within = logged.count { it <= norm.kcal * 1.05 }
     val wk = weights.filter { it.day in from..to }
     val before = weights.lastOrNull { it.day < from }
+    val a = (wk.firstOrNull() ?: before)?.kg; val b = wk.lastOrNull()?.kg
+    val dW = if (a != null && b != null) b - a else null
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton({ off++ }) { Icon(Icons.Default.KeyboardArrowLeft, "Oldingi hafta") }
-            Text("${shortDate(from)} – ${shortDate(to)}", style = MaterialTheme.typography.titleMedium)
-            IconButton({ off-- }, enabled = off > 0) { Icon(Icons.Default.KeyboardArrowRight, "Keyingi hafta") }
-        }
-        Section("Hafta yakuni") {
-            Text("Yozilgan kunlar: ${logged.size} / 7")
-            Text("O'rtacha: ${f0(avg)} kkal/kun (me'yor ${norm.kcal})")
-            Text("Me'yor doirasida: $within kun")
-            val a = (wk.firstOrNull() ?: before)?.kg; val b = wk.lastOrNull()?.kg
-            Text(if (a != null && b != null) "Vazn o'zgarishi: ${if (b - a > 0) "+" else ""}${f1(b - a)} kg" else "Vazn o'zgarishi: ma'lumot yetarli emas")
-            Text("O'rtacha suv: ${f0(water.sumOf { it.ml } / 7.0)} ml/kun")
-            Text("Qadamlar: ${steps.sumOf { it.steps }} (jami)")
-            Text("Mashqlar: ${works.size} ta, ${works.sumOf { it.minutes }} daqiqa")
-            if (logged.size >= 3) Text(
-                when {
-                    norm.deficitPercent == 0 -> "Me'yor vaznni saqlash uchun belgilangan."
-                    within >= logged.size * 0.7 -> "Yaxshi hafta — rejimni saqlab qoling!"
-                    else -> "Bu hafta me'yordan ko'p oshgan kunlar bo'ldi. Hechqisi yo'q, keyingi kundan davom eting."
-                }, style = MaterialTheme.typography.bodySmall)
-        }
-        Section("Kunlar") {
-            perDay.reversed().forEach { (d, k) ->
-                Column {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(dateStr(d)); Text(if (k > 0) "${f0(k)} kkal" else "—")
-                    }
-                    LinearProgressIndicator(progress = { (k / norm.kcal).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text("Hafta", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Card2 {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton({ off++ }, Modifier.tag("prevWeek")) { Icon(Icons.Default.KeyboardArrowLeft, "Oldingi hafta") }
+                Text("${shortDate(from)} – ${shortDate(to)}", fontWeight = FontWeight.Bold)
+                IconButton({ off-- }, enabled = off > 0) { Icon(Icons.Default.KeyboardArrowRight, "Keyingi hafta") }
             }
+            BarChart(perDay, norm.kcal.toDouble(), days.map { weekday(it) })
+            Sub("Punktir chiziq — kunlik me'yor (${norm.kcal} kkal)")
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Tile(f0(avg), "o'rtacha kkal", KcalC, Modifier.weight(1f))
+            Tile("$within/${logged.size}", "me'yorda kun", ProteinC, Modifier.weight(1f))
+            Tile(dW?.let { (if (it > 0) "+" else "") + f1(it) } ?: "—", "kg o'zgarish", CarbC, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Tile(f0(water.sumOf { it.ml } / 7.0), "ml suv/kun", WaterC, Modifier.weight(1f))
+            Tile("${steps.sumOf { it.steps }}", "qadam", StepC, Modifier.weight(1f))
+            Tile("${works.sumOf { it.minutes }}", "daq mashq", FatC, Modifier.weight(1f))
+        }
+        if (logged.size >= 3) Card2(color = KcalC.copy(alpha = 0.10f)) {
+            Text(when {
+                norm.deficitPercent == 0 -> "👍 Rejim barqaror."
+                within >= logged.size * 0.7 -> "🔥 Zo'r hafta, davom eting!"
+                else -> "💪 Keyingi kundan davom eting."
+            }, fontWeight = FontWeight.SemiBold)
         }
     }
 }
