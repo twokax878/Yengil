@@ -121,7 +121,7 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ editing = m }) { Text("Tuzatish") }
                         OutlinedButton({
-                            Graph.scope.launch { Graph.dao.deleteMeal(m.id); Notify.cancelWalk(ctx, m.id); state = PhotoState.Idle }
+                            Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id); state = PhotoState.Idle }
                         }) { Text("Bekor qilish") }
                     }
                 }

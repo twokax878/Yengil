@@ -47,7 +47,7 @@ fun DiaryScreen(norm: NormResult) {
                                 Text(m.name + if (m.approx) " (taxminiy)" else "", style = MaterialTheme.typography.bodyLarge)
                                 Text("${f0(m.grams)} g · ${f0(m.kcal)} kkal · O ${f0(m.protein)} Y ${f0(m.fat)} U ${f0(m.carbs)}", style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton({ Graph.scope.launch { Graph.dao.deleteMeal(m.id); Notify.cancelWalk(ctx, m.id) } }) { Icon(Icons.Default.Delete, "O'chirish") }
+                            IconButton({ Graph.scope.launch { Notify.cancelWalk(ctx, m.id); Graph.dao.deleteMeal(m.id) } }) { Icon(Icons.Default.Delete, "O'chirish") }
                         }
                     }
                 }

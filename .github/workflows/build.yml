@@ -60,7 +60,7 @@ jobs:
                   if e is not None:
                       txt = (e.get('message') or '') + ' ' + (e.text or '')
                       loc = re.findall(r'(?:UiTest|LogicTest)[.]kt:[0-9]+', txt)
-                      f += 1; bad.append(c.get('name') + ' @' + ','.join(loc[:3]) + ': ' + txt[:200].replace(chr(10), ' '))
+                      f += 1; bad.append(c.get('name') + ' @' + ','.join(loc[:3]) + ': ' + txt[:900].replace(chr(10), ' '))
           msg = f'E2E total={t} failed={f}'
           if bad: msg += '%0A' + '%0A'.join(b.replace('%', '%25') for b in bad)
           if t == 0:

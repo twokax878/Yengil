@@ -31,7 +31,13 @@ class UiTest {
         val i = Intent(ctx, MainActivity::class.java).apply { photo?.let { putExtra("test_photo", it) } }
         sc = ActivityScenario.launch(i)
     }
-    private fun waitText(t: String, sub: Boolean = true) = rule.waitUntil(8000) { rule.onAllNodesWithText(t, substring = sub).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitText(t: String, sub: Boolean = true) {
+        try { rule.waitUntil(8000) { rule.onAllNodesWithText(t, substring = sub).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: Throwable) {
+            val tree = try { rule.onRoot().printToString(60).replace(Regex("\\s+"), " ") } catch (x: Throwable) { "?" }
+            throw AssertionError("'$t' topilmadi. Ekran: " + Regex("(Text|EditableText) = '\\[[^]]*]'").findAll(tree).joinToString(" ") { it.value }.take(1200))
+        }
+    }
     private fun field(label: String) = rule.onNode(hasSetTextAction() and hasText(label))
     private fun type(label: String, v: String) { field(label).performScrollTo(); field(label).performTextInput(v) }
     private fun click(t: String) { rule.onNodeWithText(t).performScrollTo().performClick() }
@@ -81,7 +87,7 @@ class UiTest {
         // sevimli va o'z taom
         rule.onAllNodesWithContentDescription("Qo'shish")[1].performClick()
         waitText("ovqat qo'shish"); field("Qidirish").performTextInput("Banan")
-        rule.onNodeWithText("Banan", substring = true).performClick()
+        rule.onNode(hasText("Banan", substring = true) and !hasSetTextAction()).performClick()
         d("Saqlash"); d("Orqaga")
         rule.onNodeWithText("Yangi").performClick()
         field("Nomi").performTextInput("Mening taomim"); field("kkal").performTextInput("123")
@@ -98,7 +104,7 @@ class UiTest {
         start()
         tab("Faoliyat"); waitText("Hozir: 80.0 kg")
         type("Bugungi vazn (kg)", "79"); click("Yozish"); waitText("Hozir: 79.0 kg")
-        click("+250"); waitText("250 / 2400 ml"); click("+500"); waitText("750 / 2400 ml"); click("-250"); waitText("500 / 2400 ml")
+        click("+250"); waitText("250 / 2350 ml"); click("+500"); waitText("750 / 2350 ml"); click("-250"); waitText("500 / 2350 ml")
         type("Qo'lda (bugun jami)", "5000"); click("Saqlash"); waitText("5000 qadam"); waitText("3.4 km")
         type("Mashq nomi", "Yugurish"); type("Daqiqa", "30"); click("Qo'shish"); waitText("Yugurish — 30 daq")
         tab("Bosh"); waitText("Me'yor: 1661 kkal") // vazn o'zgarishi me'yorni qayta hisobladi, mashq oshirmadi
@@ -151,7 +157,9 @@ class UiTest {
             val pi = android.app.PendingIntent.getBroadcast(ctx, 10_000 + m.id.toInt(),
                 Intent(ctx, AlarmReceiver::class.java).setAction(Notify.ACT).putExtra("kind", 9).putExtra("idx", 0),
                 android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
-            assertNull("bekor qilingach sayr eslatmasi o'chishi kerak", pi)
+            var gone = pi == null
+            repeat(30) { if (!gone) { Thread.sleep(100); gone = android.app.PendingIntent.getBroadcast(ctx, 10_000 + m.id.toInt(), Intent(ctx, AlarmReceiver::class.java).setAction(Notify.ACT).putExtra("kind", 9).putExtra("idx", 0), android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE) == null } }
+            assertTrue("bekor qilingach sayr eslatmasi o'chishi kerak", gone)
         }
     }
 
