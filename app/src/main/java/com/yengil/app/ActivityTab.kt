@@ -62,15 +62,15 @@ fun ActivityScreen(profile: Profile, norm: NormResult) {
         val ml = water.firstOrNull()?.ml ?: 0
         val goalMl = (Math.round(profile.weightKg * 30 / 50.0) * 50).toInt()
         Card2 {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 GlassView(ml.toFloat() / goalMl)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Sub("💧 Suv")
                     Text("$ml / $goalMl ml", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(-250, 200, 250, 500).forEach { a ->
                             FilledTonalButton({ Graph.scope.launch { Graph.dao.putWater(WaterEntry(today(), (ml + a).coerceAtLeast(0))) } },
-                                contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.tag("w$a")) { Text(if (a > 0) "+$a" else "$a", fontSize = 13.sp) }
+                                contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f).tag("w$a")) { Text(if (a > 0) "+$a" else "$a", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }

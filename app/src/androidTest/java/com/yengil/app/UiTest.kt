@@ -42,6 +42,7 @@ class UiTest {
     private fun field(label: String) = rule.onNode(hasSetTextAction() and hasText(label))
     private fun click(t: String) { rule.onNodeWithText(t).performScrollTo().performClick() }
     private fun d(t: String) { rule.onNodeWithText(t).performClick() }
+    private fun w(t: String) { rule.onNodeWithTag(t).performClick() }
     private fun tag(t: String) { rule.onNodeWithTag(t).performScrollTo().performClick() }
     private fun dialogBtn(t: String) { rule.onNode(hasText(t) and hasAnyAncestor(isDialog())).performClick() }
     private fun slider(tag: String, v: Float) { rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) } }
@@ -56,9 +57,9 @@ class UiTest {
         waitText("Tana o'lchamlari")
         slider("age", 30f); slider("height", 165f); slider("weight", 80f); slider("goal", 65f)
         waitText("TMI 29.4")
-        tag("next"); waitText("Qanchalik faolsiz?"); tag("act1"); tag("next")
+        w("next"); waitText("Qanchalik faolsiz?"); w("act1"); w("next")
         waitText("Salomatlik"); waitText("1672"); waitText("−20%")
-        tag("start")
+        w("start")
         waitText("Salom, Test"); waitText("1672")
         assertEquals(80.0, runBlocking { Graph.dao.allWeights() }.single().kg, 0.0)
         val p = runBlocking { Graph.dao.profileOnce() }!!
@@ -137,8 +138,8 @@ class UiTest {
         rule.onAllNodes(isToggleable())[1].performScrollTo().performClick(); rule.waitUntil(3000) { Graph.prefs.remindFood }
         rule.onAllNodes(isToggleable())[0].performScrollTo().performClick(); rule.waitUntil(3000) { !Graph.prefs.walkNotify }
         rule.onNodeWithText("Zaxira").assertExists(); rule.onNodeWithText("Tiklash").assertExists()
-        tag("editProfile"); waitText("Tanishamiz"); tag("next"); waitText("Tana o'lchamlari")
-        slider("goal", 60f); tag("next"); tag("next"); waitText("Salomatlik"); tag("start")
+        tag("editProfile"); waitText("Tanishamiz"); w("next"); waitText("Tana o'lchamlari")
+        slider("goal", 60f); w("next"); w("next"); waitText("Salomatlik"); w("start")
         waitText("→ 60.0 kg")
         tag("wipe"); tag("wipeOk")
         waitText("Tanishamiz")
