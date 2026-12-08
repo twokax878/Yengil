@@ -22,20 +22,21 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.map
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2F9E62), onPrimary = Color.White, primaryContainer = Color(0xFFDDF3E6), onPrimaryContainer = Color(0xFF0B3D22),
-    secondary = Color(0xFF3B82F6), tertiary = Color(0xFFFF8A3D), background = Color(0xFFF4F7F3), onBackground = Color(0xFF1B2A22),
-    surface = Color.White, onSurface = Color(0xFF1B2A22), surfaceVariant = Color(0xFFE9F0EA), onSurfaceVariant = Color(0xFF6B7B71),
-    secondaryContainer = Color(0xFFE3F4EA), onSecondaryContainer = Color(0xFF0B3D22), error = Color(0xFFE5484D)
+    primary = Color(0xFF2F6BFF), onPrimary = Color.White, primaryContainer = Color(0xFFDCE8FF), onPrimaryContainer = Color(0xFF0B2A6B),
+    secondary = Color(0xFF6366F1), tertiary = Color(0xFFFF7A45), background = Color(0xFFF3F7FF), onBackground = Color(0xFF0F1B3D),
+    surface = Color.White, onSurface = Color(0xFF0F1B3D), surfaceVariant = Color(0xFFE8EEFB), onSurfaceVariant = Color(0xFF64748B),
+    secondaryContainer = Color(0xFFDCE8FF), onSecondaryContainer = Color(0xFF0B2A6B), error = Color(0xFFE5484D)
 )
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF5CCB8A), onPrimary = Color(0xFF06281A), primaryContainer = Color(0xFF1B4D33), background = Color(0xFF0F1512),
-    surface = Color(0xFF18211C), surfaceVariant = Color(0xFF24302A), onSurfaceVariant = Color(0xFFA3B3A9), secondaryContainer = Color(0xFF24402F)
+    primary = Color(0xFF7AA2FF), onPrimary = Color(0xFF06153D), primaryContainer = Color(0xFF1B2F66), background = Color(0xFF0B1220),
+    surface = Color(0xFF131C30), surfaceVariant = Color(0xFF1E2A44), onSurfaceVariant = Color(0xFF9FB0CE), secondaryContainer = Color(0xFF1E3A78)
 )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.channel(this)
+        Graph.prefs.touchOpen(today())
         // Faqat debug-qurilmada: sinov uchun surat yo'lini intent orqali berish
         val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         val testUri = if (debuggable) intent.getStringExtra("test_photo")?.let { android.net.Uri.parse(it) } else null
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    override fun onResume() { super.onResume(); StepTracker.start(this) }
+    override fun onResume() { super.onResume(); Graph.prefs.touchOpen(today()); StepTracker.start(this) }
     override fun onPause() { super.onPause(); StepTracker.stop() }
 }
 
@@ -69,7 +70,7 @@ fun Root(theme: Int, testUri: android.net.Uri?, onTheme: (Int) -> Unit) {
         if (Build.VERSION.SDK_INT >= 29) need += Manifest.permission.ACTIVITY_RECOGNITION
         val missing = need.filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) perms.launch(missing.toTypedArray()) else StepTracker.start(ctx)
-        Notify.scheduleReminders(ctx)
+        Notify.scheduleReminders(ctx); Notify.scheduleSteps(ctx)
     }
 
     val norm = remember(profile) { Norm.calc(profile.toInput()) }

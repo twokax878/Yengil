@@ -82,9 +82,10 @@ fun ActivityScreen(profile: Profile, norm: NormResult) {
         val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { StepTracker.start(ctx) }
         Card2 {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Ring(n / 10000f, StepC, size = 108.dp, stroke = 12.dp) { Text("$n", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold) }
+                Ring(n / STEP_GOAL.toFloat(), if (n >= STEP_GOAL) GoalC else StepC, size = 108.dp, stroke = 12.dp) { Text("$n", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Sub("👟 Qadamlar")
+                    Sub("👟 Qadamlar · maqsad 10 000")
+                    if (n >= STEP_GOAL) Pill("🎉 Maqsad bajarildi", GoalC)
                     Pill("${f1(Norm.walkDistanceKm(n, profile.heightCm))} km", StepC)
                     Pill("≈ ${Norm.walkKcal(n, profile.heightCm, profile.weightKg)} kkal", FatC)
                 }

@@ -47,20 +47,35 @@ object GeminiClient {
     @Volatile var lastModelUsed = ""
 
     /** Server band (5xx) yoki javob kechiksa — keyingi zaxira modelga o'tadi. */
+    var hedgeMs = 4000L
+
+    private fun retryable(r: Analysis) = r is Analysis.Fail && (r.kind == Analysis.Kind.BUSY || r.kind == Analysis.Kind.NO_INTERNET)
+
+    /**
+     * Tez natija uchun: birinchi model javob bermasa (hedgeMs) yoki band bo'lsa, darhol keyingisi parallel ishga tushadi.
+     * Birinchi muvaffaqiyatli javob olinadi, qolganlari bekor qilinadi.
+     */
     suspend fun analyze(jpeg: ByteArray, key: String, model: String, progress: ((Int) -> Unit)? = null): Analysis {
         val chain = (listOf(model) + FALLBACKS).distinct()
-        val attempts = chain + chain // ikki aylanish
-        val t0 = System.currentTimeMillis()
-        var r: Analysis = Analysis.Fail(Analysis.Kind.OTHER)
-        for ((i, m) in attempts.withIndex()) {
-            lastModelUsed = m
-            progress?.invoke(i + 1)
-            r = analyzeOnce(jpeg, key, m)
-            val busy = r is Analysis.Fail && (r.kind == Analysis.Kind.BUSY || (r.kind == Analysis.Kind.NO_INTERNET && i == 0))
-            if (!busy || i == attempts.lastIndex || System.currentTimeMillis() - t0 > maxTotalMs) return r
-            kotlinx.coroutines.delay(retryDelayMs)
+        val attempts = chain + chain
+        var last: Analysis = Analysis.Fail(Analysis.Kind.OTHER)
+        kotlinx.coroutines.withTimeoutOrNull(maxTotalMs) {
+            kotlinx.coroutines.coroutineScope {
+                val ch = kotlinx.coroutines.channels.Channel<Analysis>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                var started = 0; var finished = 0
+                fun launchNext() { val m = attempts[started++]; lastModelUsed = m; progress?.invoke(started); launch { ch.send(analyzeOnce(jpeg, key, m)) } }
+                launchNext()
+                while (finished < started) {
+                    val r = kotlinx.coroutines.withTimeoutOrNull(if (started < attempts.size) hedgeMs else Long.MAX_VALUE) { ch.receive() }
+                    if (r == null) { launchNext(); continue }
+                    finished++; last = r
+                    if (!retryable(r)) { coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }; return@coroutineScope }
+                    if (r is Analysis.Fail && r.kind == Analysis.Kind.NO_INTERNET && !Net.online(Graph.app)) return@coroutineScope
+                    if (started < attempts.size && finished == started) { kotlinx.coroutines.delay(retryDelayMs); launchNext() }
+                }
+            }
         }
-        return r
+        return last
     }
 
     private suspend fun analyzeOnce(jpeg: ByteArray, key: String, model: String): Analysis = withContext(Dispatchers.IO) {
@@ -98,7 +113,7 @@ object ImageUtil {
         prepare(ctx, uri, 640)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
     /** Rasmni 1024 px gacha kichraytirib, JPEG qiladi (aylantirishni hisobga oladi). */
-    suspend fun prepare(ctx: Context, uri: Uri, maxSide: Int = 1024): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun prepare(ctx: Context, uri: Uri, maxSide: Int = 800): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val r = ctx.contentResolver
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -118,7 +133,7 @@ object ImageUtil {
             val k = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
             val m = Matrix().apply { if (k < 1f) postScale(k, k); if (rot != 0f) postRotate(rot) }
             if (!m.isIdentity) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
-            ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+            ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
         } catch (e: Exception) { null }
     }
 }

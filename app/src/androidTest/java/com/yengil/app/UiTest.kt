@@ -74,7 +74,7 @@ class UiTest {
     @Test fun homeShowsNormAndButtons() {
         start()
         waitText("1672"); rule.onNodeWithTag("camera").assertIsEnabled(); rule.onNodeWithTag("gallery").assertIsEnabled()
-        waitText("Nima yesam?"); waitText("🎯 1672 kkal")
+        waitText("Nima yesam?"); waitText("🎯 1672 kkal"); waitText("🔥 1 kun"); waitText("1 kun ketma-ket")
         tag("water250"); waitText("250 / 2400 ml")
     }
 

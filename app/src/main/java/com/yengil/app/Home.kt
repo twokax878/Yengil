@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
@@ -97,25 +99,38 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
     val goalMl = (Math.round(profile.weightKg * 30 / 50.0) * 50).toInt()
     val stepsN = steps.firstOrNull()?.steps ?: 0
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Text("Salom, ${profile.name} 👋", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+    val openDays = remember { Streak.parse(Graph.prefs.openDays) + today() }
+    val streak = Streak.current(openDays, today())
 
-        Card2 {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Ring(eaten.toFloat() / norm.kcal, if (remain >= 0) KcalC else RedC, size = 220.dp, stroke = 22.dp) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CountText(Math.abs(remain).roundToInt(), 46, Modifier.tag("remain"), if (remain >= 0) Color.Unspecified else RedC)
-                        Sub(if (remain >= 0) "kkal qoldi" else "kkal oshdi")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Sub("Xush kelibsiz")
+                Text("Salom, ${profile.name} 👋", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Pill("🔥 $streak kun", FatC, Modifier.tag("streak"))
+        }
+
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(32.dp), shadowElevation = 6.dp) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF1E4FD8), Color(0xFF3B82F6), Color(0xFF60A5FA)))).padding(20.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Ring(eaten.toFloat() / norm.kcal, if (remain >= 0) Color.White else Color(0xFFFFB4B4), size = 220.dp, stroke = 22.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CountText(Math.abs(remain).roundToInt(), 46, Modifier.tag("remain"), Color.White)
+                                Text(if (remain >= 0) "kkal qoldi" else "kkal oshdi", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HeroPill("🍽 ${f0(eaten)} kkal"); HeroPill("🎯 ${norm.kcal} kkal")
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        HeroBar("Oqsil", p, norm.protein, Modifier.weight(1f))
+                        HeroBar("Yog'", fa, norm.fat, Modifier.weight(1f))
+                        HeroBar("Uglevod", c, norm.carbs, Modifier.weight(1f))
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Pill("🍽 ${f0(eaten)} kkal", KcalC); Pill("🎯 ${norm.kcal} kkal", ProteinC)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                MacroBar("Oqsil", p, norm.protein, ProteinC, Modifier.weight(1f))
-                MacroBar("Yog'", fa, norm.fat, FatC, Modifier.weight(1f))
-                MacroBar("Uglevod", c, norm.carbs, CarbC, Modifier.weight(1f))
             }
         }
 
@@ -183,7 +198,29 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
             Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), shadowElevation = 2.dp) {
                 Column(Modifier.padding(16.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("👟 Qadam", fontWeight = FontWeight.Bold)
-                    Ring(stepsN / 10000f, StepC, size = 84.dp, stroke = 9.dp) { Text("$stepsN", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+                    Ring(stepsN / STEP_GOAL.toFloat(), if (stepsN >= STEP_GOAL) GoalC else StepC, size = 84.dp, stroke = 9.dp) { Text("$stepsN", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+                    Sub(if (stepsN >= STEP_GOAL) "🎉 Maqsad bajarildi!" else "/ 10 000")
+                }
+            }
+        }
+
+        Card2 {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("🔥", fontSize = 30.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("$streak kun ketma-ket", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Sub("Rekord: ${maxOf(Graph.prefs.bestStreak, streak)} kun")
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                (today() - 6..today()).forEach { dd ->
+                    val on = dd in openDays
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(Modifier.size(30.dp), shape = androidx.compose.foundation.shape.CircleShape, color = if (on) KcalC else KcalC.copy(alpha = 0.12f)) {
+                            Box(contentAlignment = Alignment.Center) { if (on) Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                        }
+                        Sub(weekday(dd))
+                    }
                 }
             }
         }

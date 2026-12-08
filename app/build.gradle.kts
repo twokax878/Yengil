@@ -12,8 +12,8 @@ android {
         applicationId = "com.yengil.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         buildConfigField("String", "BUILTIN_KEY", "\"${System.getenv("GEMINI_KEY") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

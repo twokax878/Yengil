@@ -51,6 +51,31 @@ object StepTracker : SensorEventListener {
     }
     private fun save(day: Long) { val n = Graph.prefs.stepToday; Graph.scope.launch { Graph.dao.putSteps(StepEntry(day, n)) } }
 
+    /** Fon rejimida (alarm orqali) sensorning joriy qiymatini bir marta o'qib, saqlaydi. */
+    fun sample(c: Context, done: () -> Unit) {
+        if (!available(c) || !permitted(c)) { done(); return }
+        val sm = c.getSystemService(SensorManager::class.java)
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        var fin = false
+        val l = object : SensorEventListener {
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+            override fun onSensorChanged(e: SensorEvent) {
+                if (fin) return; fin = true
+                sm.unregisterListener(this)
+                handle(e.values[0], LocalDate.now().toEpochDay())
+                flush(done)
+            }
+        }
+        sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!fin) { fin = true; sm.unregisterListener(l); done() } }, 8000)
+    }
+
+    fun flush(done: () -> Unit = {}) {
+        val day = Graph.prefs.stepDay; val n = Graph.prefs.stepToday
+        if (day < 0) { done(); return }
+        Graph.scope.launch { Graph.dao.putSteps(StepEntry(day, n)); done() }
+    }
+
     /** Qo'lda kiritilgan qadam soni — sensor shu qiymatdan davom etadi. */
     fun setToday(n: Int) {
         val today = LocalDate.now().toEpochDay()

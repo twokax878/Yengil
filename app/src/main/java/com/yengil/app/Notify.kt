@@ -48,6 +48,9 @@ object Notify {
     }
     fun cancelWalk(c: Context, mealId: Long) = cancel(c, 10_000 + mealId.toInt(), 9, 0)
 
+    // Kind 8: qadam sensorini fon rejimida o'qish (har 20 daqiqada). Kod 200.
+    fun scheduleSteps(c: Context) = set(c, System.currentTimeMillis() + 20 * 60_000L, 200, 8, 0)
+
     fun nextTime(h: Int, m: Int): Long {
         val cal = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
         if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
@@ -79,6 +82,12 @@ object Notify {
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val kind = i.getIntExtra("kind", -1); val idx = i.getIntExtra("idx", 0)
+        if (kind == 8) {
+            Notify.scheduleSteps(c)
+            val pr = goAsync()
+            StepTracker.sample(c) { pr?.finish() }
+            return
+        }
         val hour = Notify.hourNow()
         if (kind == 9) {
             if (Graph.prefs.walkNotify && !Notify.quiet(hour))
@@ -98,6 +107,6 @@ class AlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        Notify.scheduleReminders(c)
+        Notify.scheduleReminders(c); Notify.scheduleSteps(c)
     }
 }

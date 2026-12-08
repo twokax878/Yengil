@@ -50,6 +50,16 @@ class Prefs(ctx: Context) {
     /** Foydalanuvchi kiritgan kalit, bo'lmasa build vaqtida (GitHub secret) o'rnatilgani. */
     val effectiveKey: String? get() = apiKey?.takeIf { it.isNotBlank() } ?: BuildConfig.BUILTIN_KEY.takeIf { it.isNotBlank() }
     val hasBuiltinKey: Boolean get() = BuildConfig.BUILTIN_KEY.isNotBlank()
+    var openDays: String get() = sp.getString("open", "") ?: ""; set(v) = sp.edit().putString("open", v).apply()
+    var bestStreak: Int get() = sp.getInt("best", 0); set(v) = sp.edit().putInt("best", v).apply()
+    /** Bugun ilova ochilganini yozadi, joriy seriyani qaytaradi. */
+    fun touchOpen(day: Long): Int {
+        val set = Streak.parse(openDays) + day
+        openDays = Streak.format(set, day)
+        val s = Streak.current(set, day)
+        if (s > bestStreak) bestStreak = s
+        return s
+    }
     // qadam hisoblagich
     var stepLast: Float get() = sp.getFloat("s_last", -1f); set(v) = sp.edit().putFloat("s_last", v).apply()
     var stepDay: Long get() = sp.getLong("s_day", -1); set(v) = sp.edit().putLong("s_day", v).apply()

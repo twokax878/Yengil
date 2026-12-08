@@ -25,12 +25,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-val KcalC = Color(0xFF2F9E62)
-val ProteinC = Color(0xFF3B82F6)
-val FatC = Color(0xFFF5A623)
-val CarbC = Color(0xFF8B5CF6)
-val WaterC = Color(0xFF2EA3F2)
-val StepC = Color(0xFFFF8A3D)
+val KcalC = Color(0xFF2F6BFF)
+val ProteinC = Color(0xFF6366F1)
+val FatC = Color(0xFFF59E0B)
+val CarbC = Color(0xFF06B6D4)
+val WaterC = Color(0xFF38BDF8)
+val StepC = Color(0xFFFF7A45)
+val GoalC = Color(0xFF10B981)
+const val STEP_GOAL = 10000
 val RedC = Color(0xFFE5484D)
 
 fun weekday(day: Long) = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")[LocalDate.ofEpochDay(day).dayOfWeek.value - 1]
@@ -81,6 +83,24 @@ fun MacroBar(label: String, value: Double, goal: Int, color: Color, modifier: Mo
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = color, trackColor = color.copy(alpha = 0.18f)
         )
         Text("${f0(value)}/$goal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun HeroPill(text: String) =
+    Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.2f)) {
+        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+
+@Composable
+fun HeroBar(label: String, value: Double, goal: Int, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+        LinearProgressIndicator(
+            progress = { (value / goal.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f)
+        )
+        Text("${f0(value)}/$goal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

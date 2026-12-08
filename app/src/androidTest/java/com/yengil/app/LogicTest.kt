@@ -77,10 +77,10 @@ class LogicTest {
             assertEquals(Analysis.Kind.BAD_KEY, (GeminiClient.analyze(jpg, "K", "m") as Analysis.Fail).kind)
             s.code = 429; s.body = """{"error":{"message":"quota"}}"""
             assertEquals(Analysis.Kind.QUOTA, (GeminiClient.analyze(jpg, "K", "m") as Analysis.Fail).kind)
-            s.code = 503; s.body = """{"error":{"message":"high demand"}}"""; s.hits = 0; s.models.clear(); GeminiClient.retryDelayMs = 0
+            s.code = 503; s.body = """{"error":{"message":"high demand"}}"""; s.hits = 0; s.models.clear(); GeminiClient.retryDelayMs = 0; GeminiClient.hedgeMs = 0
             assertEquals(Analysis.Kind.BUSY, (GeminiClient.analyze(jpg, "K", "m1") as Analysis.Fail).kind)
-            assertEquals("5 model x 2 aylanish", 10, s.hits); assertTrue(s.models.last().contains("gemini-3.8-flash")); assertTrue(s.models[1].contains(GeminiClient.FALLBACK_MODEL))
-            s.hits = 0; s.code = 200; s.body = FakeGemini.wrap(FakeGemini.FOOD)
+            assertEquals("5 model x 2 aylanish", 10, s.hits); assertTrue(s.models.any { it.contains("gemini-3.8-flash") }); assertTrue(s.models.any { it.contains(GeminiClient.FALLBACK_MODEL) })
+            GeminiClient.hedgeMs = 60_000; s.hits = 0; s.code = 200; s.body = FakeGemini.wrap(FakeGemini.FOOD)
             assertTrue(GeminiClient.analyze(jpg, "K", "m1") is Analysis.Food); assertEquals(1, s.hits)
             s.code = 200; s.body = "garbage"
             assertEquals(Analysis.Kind.BAD_RESPONSE, (GeminiClient.analyze(jpg, "K", "m") as Analysis.Fail).kind)
@@ -148,6 +148,14 @@ class LogicTest {
         nm.cancelAll(); AlarmReceiver().onReceive(ctx, Intent().putExtra("kind", 1).putExtra("idx", 3)); Thread.sleep(500)
         assertTrue("o'chiq eslatma ko'rsatilmasligi kerak", nm.activeNotifications.none { it.id == 103 })
         assertNull("o'chiq eslatma qayta rejalashtirilmasligi kerak", pending(103, 1, 3))
+    }
+
+    @Test fun backgroundStepSamplingScheduledAndStreakStored() {
+        Notify.scheduleSteps(ctx); assertNotNull("qadam alarmi rejalashtirilmagan", pending(200, 8, 0))
+        val d = java.time.LocalDate.now().toEpochDay()
+        Graph.prefs.openDays = ""
+        Graph.prefs.touchOpen(d - 2); Graph.prefs.touchOpen(d - 1); assertEquals(3, Graph.prefs.touchOpen(d))
+        assertEquals(3, Graph.prefs.bestStreak)
     }
 
     @Test fun stepCounterLogic() = runBlocking {
