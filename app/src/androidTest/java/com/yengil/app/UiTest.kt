@@ -109,7 +109,7 @@ class UiTest {
         type("Mashq nomi", "Yugurish"); type("Daqiqa", "30"); click("Qo'shish"); waitText("Yugurish — 30 daq")
         tab("Bosh"); waitText("Me'yor: 1661 kkal") // vazn o'zgarishi me'yorni qayta hisobladi, mashq oshirmadi
         tab("Faoliyat"); waitText("Yugurish")
-        rule.onAllNodesWithContentDescription("O'chirish").onLast().performClick()
+        rule.onAllNodesWithContentDescription("O'chirish").onLast().performScrollTo().performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithText("Yugurish", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
