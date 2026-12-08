@@ -1,0 +1,87 @@
+package com.yengil.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+object GeminiClient {
+    private const val PROMPT =
+        "You are a nutrition assistant. Look at the photo. If it does NOT show food or a drink, return is_food=false. " +
+        "Otherwise estimate the whole visible portion as ONE entry: dish_name (short, in Uzbek Latin script, e.g. \"Osh\", \"Olma\"), " +
+        "grams (total weight of the portion), kcal (total), protein, fat, carbs (grams, total). Numbers only, realistic estimates."
+
+    private fun schema(): JSONObject {
+        fun t(x: String) = JSONObject().put("type", x)
+        return JSONObject().put("type", "OBJECT").put("properties", JSONObject()
+            .put("is_food", t("BOOLEAN")).put("dish_name", t("STRING")).put("grams", t("NUMBER"))
+            .put("kcal", t("NUMBER")).put("protein", t("NUMBER")).put("fat", t("NUMBER")).put("carbs", t("NUMBER")))
+            .put("required", JSONArray().put("is_food"))
+    }
+
+    fun buildBody(jpeg: ByteArray): String = JSONObject()
+        .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray()
+            .put(JSONObject().put("text", PROMPT))
+            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg")
+                .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP)))))))
+        .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
+            .put("responseSchema", schema()).put("temperature", 0.2))
+        .toString()
+
+    suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis = withContext(Dispatchers.IO) {
+        try {
+            val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                .openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("x-goog-api-key", key)
+            c.outputStream.use { it.write(buildBody(jpeg).toByteArray()) }
+            val code = c.responseCode
+            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            c.disconnect()
+            GeminiParser.parse(code, body)
+        } catch (e: IOException) {
+            Analysis.Fail(Analysis.Kind.NO_INTERNET, e.message.orEmpty())
+        } catch (e: Exception) {
+            Analysis.Fail(Analysis.Kind.OTHER, e.message.orEmpty())
+        }
+    }
+}
+
+object ImageUtil {
+    /** Rasmni 1024 px gacha kichraytirib, JPEG qiladi (aylantirishni hisobga oladi). */
+    suspend fun prepare(ctx: Context, uri: Uri, maxSide: Int = 1024): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            val r = ctx.contentResolver
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            r.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+            var s = 1
+            while (o.outWidth / (s * 2) >= maxSide && o.outHeight / (s * 2) >= maxSide) s *= 2
+            val o2 = BitmapFactory.Options().apply { inSampleSize = s }
+            var bmp = r.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) } ?: return@withContext null
+            val rot = r.openInputStream(uri)?.use {
+                when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+            val k = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
+            val m = Matrix().apply { if (k < 1f) postScale(k, k); if (rot != 0f) postRotate(rot) }
+            if (!m.isIdentity) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+        } catch (e: Exception) { null }
+    }
+}
