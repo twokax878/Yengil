@@ -51,7 +51,8 @@ object GeminiClient {
         for ((i, m) in models.withIndex()) {
             lastModelUsed = m
             r = analyzeOnce(jpeg, key, m)
-            if (r !is Analysis.Fail || r.kind != Analysis.Kind.BUSY) return r
+            val retry = r is Analysis.Fail && (r.kind == Analysis.Kind.BUSY || (r.kind == Analysis.Kind.NO_INTERNET && i == 0))
+            if (!retry) return r
             if (i < models.lastIndex) kotlinx.coroutines.delay(retryDelayMs * (i + 1))
         }
         return r
@@ -61,7 +62,7 @@ object GeminiClient {
         try {
             val c = URL("$baseUrl/models/$model:generateContent")
                 .openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+            c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 60000; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("x-goog-api-key", key)
             c.outputStream.use { it.write(buildBody(jpeg).toByteArray()) }
@@ -70,14 +71,25 @@ object GeminiClient {
             c.disconnect()
             GeminiParser.parse(code, body)
         } catch (e: IOException) {
-            Analysis.Fail(Analysis.Kind.NO_INTERNET, e.message.orEmpty())
+            Analysis.Fail(Analysis.Kind.NO_INTERNET, "${e.javaClass.simpleName}: ${e.message}".take(160))
         } catch (e: Exception) {
             Analysis.Fail(Analysis.Kind.OTHER, e.message.orEmpty())
         }
     }
 }
 
+object Net {
+    fun online(c: Context): Boolean = try {
+        val cm = c.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (e: Exception) { true }
+}
+
 object ImageUtil {
+    suspend fun thumb(ctx: Context, uri: Uri): Bitmap? =
+        prepare(ctx, uri, 640)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
     /** Rasmni 1024 px gacha kichraytirib, JPEG qiladi (aylantirishni hisobga oladi). */
     suspend fun prepare(ctx: Context, uri: Uri, maxSide: Int = 1024): ByteArray? = withContext(Dispatchers.IO) {
         try {

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +52,7 @@ object PhotoFlow {
                 Outcome.Done(m.copy(id = id))
             }
             is Analysis.NotFood -> Outcome.Msg("Suratda ovqat topilmadi — kundalikka yozilmadi.")
-            is Analysis.Fail -> Outcome.Msg(GeminiParser.message(r))
+            is Analysis.Fail -> Outcome.Msg(if (r.kind == Analysis.Kind.NO_INTERNET && !Net.online(ctx)) "Internet yo'q. Ulanishni tekshiring." else GeminiParser.message(r))
         }
     }
 }
@@ -64,13 +65,16 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
     val water by remember { Graph.dao.waterBetween(d, d) }.collectAsState(initial = emptyList())
     val steps by remember { Graph.dao.stepsBetween(d, d) }.collectAsState(initial = emptyList())
     var state by remember { mutableStateOf<PhotoState>(PhotoState.Idle) }
+    var thumb by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var camUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var editing by remember { mutableStateOf<Meal?>(null) }
     var tipIdx by rememberSaveable { mutableIntStateOf((today() % 1000).toInt()) }
 
     fun analyze(uri: Uri) {
         state = PhotoState.Loading
+        thumb = null
         Graph.scope.launch {
+            thumb = ImageUtil.thumb(ctx, uri)
             state = when (val o = PhotoFlow.run(ctx, uri)) {
                 is PhotoFlow.Outcome.Done -> PhotoState.Done(o.meal)
                 is PhotoFlow.Outcome.Msg -> PhotoState.Msg(o.text)
@@ -125,6 +129,10 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
 
         AnimatedVisibility(state !is PhotoState.Idle, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Card2(color = if (state is PhotoState.Msg) RedC.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface) {
+                thumb?.let { bm ->
+                    androidx.compose.foundation.Image(bm.asImageBitmap(), null, Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(20.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
                 when (val s = state) {
                     PhotoState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 4.dp); Text("Tahlil qilinmoqda…", fontWeight = FontWeight.SemiBold)
@@ -135,12 +143,13 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(m.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("${f0(m.kcal)} kkal", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = KcalC)
                                 Sub("${f0(m.grams)} g · ${MEAL_TYPES[m.type]}")
                             }
                             Ring(m.kcal.toFloat() / norm.kcal, KcalC, size = 76.dp, stroke = 8.dp) { Text("${f0(m.kcal / norm.kcal * 100)}%", fontWeight = FontWeight.Bold) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Pill("${f0(m.kcal)} kkal", KcalC); Pill("O ${f0(m.protein)}", ProteinC); Pill("Y ${f0(m.fat)}", FatC); Pill("U ${f0(m.carbs)}", CarbC)
+                            Pill("O ${f0(m.protein)}", ProteinC); Pill("Y ${f0(m.fat)}", FatC); Pill("U ${f0(m.carbs)}", CarbC)
                         }
                         Pill("≈ taxminiy", FatC)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

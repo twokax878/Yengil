@@ -67,7 +67,7 @@ object GeminiParser {
     }
 
     fun message(f: Analysis.Fail): String = when (f.kind) {
-        Analysis.Kind.NO_INTERNET -> "Internet yo'q. Ulanishni tekshirib, qayta urinib ko'ring."
+        Analysis.Kind.NO_INTERNET -> "Gemini bilan ulanib bo'lmadi. Internet yoki VPN ni tekshiring. (${f.detail})"
         Analysis.Kind.BAD_KEY -> "API kaliti noto'g'ri. Sozlamalarda kalitni tekshiring."
         Analysis.Kind.QUOTA -> "Bepul limit tugadi. Birozdan keyin yoki ertaga urinib ko'ring."
         Analysis.Kind.BAD_MODEL -> "Model topilmadi. Sozlamalarda model nomini tekshiring."
