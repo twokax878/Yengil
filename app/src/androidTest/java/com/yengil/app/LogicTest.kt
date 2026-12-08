@@ -29,7 +29,7 @@ class LogicTest {
         Intent(ctx, AlarmReceiver::class.java).setAction(Notify.ACT).putExtra("kind", kind).putExtra("idx", idx),
         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun <T> eventually(f: () -> T?): T { repeat(40) { f()?.let { return it }; Thread.sleep(100) }; fail("kutilgan natija kelmadi"); throw IllegalStateException() }
+    private inline fun <T> eventually(f: () -> T?): T { repeat(40) { f()?.let { return it }; Thread.sleep(100) }; fail("kutilgan natija kelmadi"); throw IllegalStateException() }
 
     @Test fun apiKeyEncrypted() {
         val k = "AIzaSECRET-KEY-123"
