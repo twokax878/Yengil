@@ -47,6 +47,9 @@ class Prefs(ctx: Context) {
     var apiKey: String?
         get() = sp.getString("key", null)?.let { Secure.decrypt(it) }
         set(v) { if (v.isNullOrBlank()) sp.edit().remove("key").apply() else sp.edit().putString("key", Secure.encrypt(v.trim())).apply() }
+    /** Foydalanuvchi kiritgan kalit, bo'lmasa build vaqtida (GitHub secret) o'rnatilgani. */
+    val effectiveKey: String? get() = apiKey?.takeIf { it.isNotBlank() } ?: BuildConfig.BUILTIN_KEY.takeIf { it.isNotBlank() }
+    val hasBuiltinKey: Boolean get() = BuildConfig.BUILTIN_KEY.isNotBlank()
     // qadam hisoblagich
     var stepLast: Float get() = sp.getFloat("s_last", -1f); set(v) = sp.edit().putFloat("s_last", v).apply()
     var stepDay: Long get() = sp.getLong("s_day", -1); set(v) = sp.edit().putLong("s_day", v).apply()

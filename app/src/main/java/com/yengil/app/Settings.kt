@@ -48,7 +48,7 @@ fun SettingsScreen(profile: Profile, norm: NormResult, theme: Int, onTheme: (Int
             OutlinedButton({ editing = true }) { Text("Profilni tahrirlash") }
         }
         Section("Gemini API kaliti") {
-            Text(if (hasKey) "Kalit saqlangan (shifrlangan holda)." else "Kalit kiritilmagan — suratdan tahlil ishlamaydi.")
+            Text(if (hasKey) "Kalit saqlangan (shifrlangan holda)." else if (p.hasBuiltinKey) "Kalit kiritilmagan — o'rnatilgan kalit ishlatiladi." else "Kalit kiritilmagan — suratdan tahlil ishlamaydi.")
             OutlinedTextField(key, { key = it }, label = { Text("API kalit") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

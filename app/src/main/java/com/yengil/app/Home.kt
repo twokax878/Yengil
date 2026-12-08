@@ -29,7 +29,7 @@ object PhotoFlow {
     sealed class Outcome { data class Done(val meal: Meal) : Outcome(); data class Msg(val text: String) : Outcome() }
 
     suspend fun run(ctx: android.content.Context, uri: Uri): Outcome {
-        val key = Graph.prefs.apiKey
+        val key = Graph.prefs.effectiveKey
         if (key.isNullOrBlank()) return Outcome.Msg("Avval Sozlamalarda Gemini API kalitini kiriting.")
         val jpeg = ImageUtil.prepare(ctx, uri) ?: return Outcome.Msg("Rasmni o'qib bo'lmadi.")
         return when (val r = GeminiClient.analyze(jpeg, key, Graph.prefs.model)) {

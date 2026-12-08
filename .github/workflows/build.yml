@@ -11,6 +11,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
         run: |
           set +e
           ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug > build.log 2>&1
@@ -83,6 +85,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "::error title=RELEASE::Secrets yo'q (KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)"; exit 1; fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yengil.jks"

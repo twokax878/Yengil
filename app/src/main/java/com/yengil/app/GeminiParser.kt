@@ -11,7 +11,7 @@ sealed class Analysis {
     data class Food(val food: FoodResult) : Analysis()
     object NotFood : Analysis()
     data class Fail(val kind: Kind, val detail: String = "") : Analysis()
-    enum class Kind { NO_INTERNET, BAD_KEY, QUOTA, BAD_MODEL, BLOCKED, BAD_RESPONSE, OTHER }
+    enum class Kind { NO_INTERNET, BAD_KEY, QUOTA, BAD_MODEL, BLOCKED, BAD_RESPONSE, BUSY, OTHER }
 }
 
 object GeminiParser {
@@ -60,6 +60,7 @@ object GeminiParser {
             code == 429 || low.contains("quota") || low.contains("rate limit") -> Analysis.Kind.QUOTA
             code == 401 || code == 403 || low.contains("api key") -> Analysis.Kind.BAD_KEY
             code == 404 -> Analysis.Kind.BAD_MODEL
+            code in 500..599 || low.contains("high demand") || low.contains("overloaded") -> Analysis.Kind.BUSY
             else -> Analysis.Kind.OTHER
         }
         return Analysis.Fail(kind, "HTTP $code $msg".trim())
@@ -72,6 +73,7 @@ object GeminiParser {
         Analysis.Kind.BAD_MODEL -> "Model topilmadi. Sozlamalarda model nomini tekshiring."
         Analysis.Kind.BLOCKED -> "So'rov Gemini tomonidan rad etildi."
         Analysis.Kind.BAD_RESPONSE -> "Javobni tushunib bo'lmadi. Qayta urinib ko'ring."
+        Analysis.Kind.BUSY -> "Gemini serveri hozir band (Google tomonida). Bir necha daqiqadan keyin qayta urinib ko'ring."
         Analysis.Kind.OTHER -> "Xatolik: ${f.detail}"
     }
 }

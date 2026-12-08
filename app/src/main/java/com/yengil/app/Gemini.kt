@@ -40,7 +40,24 @@ object GeminiClient {
             .put("responseSchema", schema()).put("temperature", 0.2))
         .toString()
 
-    suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis = withContext(Dispatchers.IO) {
+    const val FALLBACK_MODEL = "gemini-2.5-flash"
+    var retryDelayMs = 2000L
+    @Volatile var lastModelUsed = ""
+
+    /** Server band (5xx) bo'lsa 3 marta urinadi: asosiy model ×2, keyin zaxira model. */
+    suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis {
+        val models = listOf(model, model, FALLBACK_MODEL.takeIf { it != model } ?: model)
+        var r: Analysis = Analysis.Fail(Analysis.Kind.OTHER)
+        for ((i, m) in models.withIndex()) {
+            lastModelUsed = m
+            r = analyzeOnce(jpeg, key, m)
+            if (r !is Analysis.Fail || r.kind != Analysis.Kind.BUSY) return r
+            if (i < models.lastIndex) kotlinx.coroutines.delay(retryDelayMs * (i + 1))
+        }
+        return r
+    }
+
+    private suspend fun analyzeOnce(jpeg: ByteArray, key: String, model: String): Analysis = withContext(Dispatchers.IO) {
         try {
             val c = URL("$baseUrl/models/$model:generateContent")
                 .openConnection() as HttpURLConnection

@@ -45,7 +45,9 @@ class GeminiParserTest {
     }
     @Test fun badModelAndOther() {
         assertEquals(Analysis.Kind.BAD_MODEL, (GeminiParser.parse(404, "{}") as Analysis.Fail).kind)
-        assertEquals(Analysis.Kind.OTHER, (GeminiParser.parse(500, "oops") as Analysis.Fail).kind)
+        assertEquals(Analysis.Kind.BUSY, (GeminiParser.parse(500, "oops") as Analysis.Fail).kind)
+        assertEquals(Analysis.Kind.BUSY, (GeminiParser.parse(503, """{"error":{"message":"This model is currently experiencing high demand."}}""") as Analysis.Fail).kind)
+        assertEquals(Analysis.Kind.OTHER, (GeminiParser.parse(418, "x") as Analysis.Fail).kind)
     }
     @Test fun blocked() {
         val b = """{"promptFeedback":{"blockReason":"SAFETY"}}"""
