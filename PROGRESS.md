@@ -1,4 +1,8 @@
-# PROGRESS (Yengil, app nomi "Yengil", paket com.yengil.app)
-- Muhit: lokal SDK yo'q (dl.google.com bloklangan) → sborka faqat GitHub Actions (.github/workflows/build.yml).
-- Stek: AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01, minSdk 26, KSP 2.0.21-1.0.28 (Room — 2-etap).
-- Etap 0: karkas tayyor, GitHub: twokax878/Yengil (local klon /home/user/yk). Sborka OK, artefakt yengil-apk.
+# PROGRESS — Yengil (com.yengil.app), репо twokax878/Yengil, клон /home/user/yk
+- Сборка только через GitHub Actions (SDK локально недоступен). Рабочий процесс: .github/workflows/build.yml (jobs apk, e2e, release).
+- Этапы 0–5 готовы в коде; e2e на эмуляторе API34: 18/18; юнит-тесты 24/24 (Norm, GeminiParser).
+- Этап 6: ключ в signing/ (gitignored). Нужны 4 секрета GitHub (см. INSTRUKSIYA.md) → job release выдаёт yengil-release-apk.
+- Проверка CI: скрипт опроса аннотаций (логи без авторизации недоступны); ошибки сборки/тестов выводятся в аннотации.
+- Не проверено: реальный вызов Gemini с ключом, системная камера/галерея, реальный датчик шагов, доставка уведомления через 10 минут на закрытом приложении на устройстве.
+- Модель gemini-3.8-flash не сверена с офиц. докой (страница недоступна), поле модели редактируется в настройках.
+- Шаги считаются при открытом приложении (накопленная дельта счётчика).
