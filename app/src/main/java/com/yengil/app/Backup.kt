@@ -53,7 +53,7 @@ object Backup {
             d.putMeals(meals); d.putSavedList(saved); d.putWeights(weights); d.putWaters(water); d.putStepList(steps); d.putWorkouts(workouts)
             o.optJSONObject("settings")?.let { s ->
                 val p = Graph.prefs
-                p.theme = s.optInt("theme", 0); p.walkNotify = s.optBoolean("walk", true); p.remindFood = s.optBoolean("rfood")
+                p.theme = s.optInt("theme", 1); p.walkNotify = s.optBoolean("walk", true); p.remindFood = s.optBoolean("rfood")
                 p.remindWater = s.optBoolean("rwater"); p.remindWeigh = s.optBoolean("rweigh")
                 p.model = s.optString("model", Prefs.DEFAULT_MODEL)
             }
