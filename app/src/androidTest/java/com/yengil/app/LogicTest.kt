@@ -70,7 +70,7 @@ class LogicTest {
             assertTrue(r is Analysis.Food); assertEquals(540.0, (r as Analysis.Food).food.kcal, 0.0)
             assertEquals("/v1beta/models/m1:generateContent", s.path)
             assertTrue(s.headers.contains("x-goog-api-key: KEY123", true))
-            assertTrue(s.reqBody.contains("inline_data") && s.reqBody.contains("responseSchema") && s.reqBody.contains("application/json"))
+            assertTrue(s.reqBody.contains("inline_data") && s.reqBody.contains("responseSchema") && s.reqBody.contains("responseMimeType"))
             assertFalse(s.reqBody.contains("KEY123"))
             s.body = FakeGemini.wrap("""{"is_food":false}"""); assertTrue(GeminiClient.analyze(jpg, "K", "m") is Analysis.NotFood)
             s.code = 403; s.body = """{"error":{"message":"API key not valid"}}"""

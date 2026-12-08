@@ -35,6 +35,7 @@ class UiTest {
     private fun field(label: String) = rule.onNode(hasSetTextAction() and hasText(label))
     private fun type(label: String, v: String) { field(label).performScrollTo(); field(label).performTextInput(v) }
     private fun click(t: String) { rule.onNodeWithText(t).performScrollTo().performClick() }
+    private fun d(t: String) { rule.onNodeWithText(t).performClick() }
     private fun tab(t: String) { rule.onNodeWithText(t).performClick() }
 
     @Test fun onboardingValidatesAndComputesNorm() {
@@ -67,7 +68,7 @@ class UiTest {
         rule.onAllNodesWithContentDescription("Qo'shish")[0].performClick()
         waitText("ovqat qo'shish"); field("Qidirish").performTextInput("Osh")
         rule.onNodeWithText("Osh (palov)", substring = true).performClick()
-        click("Qo'shish")
+        d("Qo'shish")
         waitText("Jami: 570 / 1672 kkal"); waitText("Osh (palov)")
         // tahrirlash
         rule.onNodeWithText("Osh (palov)", substring = true).performClick()
@@ -81,14 +82,14 @@ class UiTest {
         rule.onAllNodesWithContentDescription("Qo'shish")[1].performClick()
         waitText("ovqat qo'shish"); field("Qidirish").performTextInput("Banan")
         rule.onNodeWithText("Banan", substring = true).performClick()
-        click("Saqlash"); click("Orqaga")
+        d("Saqlash"); d("Orqaga")
         rule.onNodeWithText("Yangi").performClick()
         field("Nomi").performTextInput("Mening taomim"); field("kkal").performTextInput("123")
-        click("Saqlash")
+        d("Saqlash")
         waitText("Mening taomim (o'zimniki)"); waitText("Banan")
         assertEquals(2, runBlocking { Graph.dao.allSaved() }.size)
         rule.onNodeWithText("Mening taomim (o'zimniki)").performClick()
-        click("Qo'shish"); waitText("Mening taomim")
+        d("Qo'shish"); waitText("Mening taomim")
         assertEquals(1, runBlocking { Graph.dao.allMeals() }.size)
         assertEquals(1, runBlocking { Graph.dao.allMeals() }.single().type)
     }
