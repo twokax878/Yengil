@@ -25,8 +25,29 @@ private sealed class PhotoState {
     data class Done(val meal: Meal) : PhotoState()
 }
 
+object PhotoFlow {
+    sealed class Outcome { data class Done(val meal: Meal) : Outcome(); data class Msg(val text: String) : Outcome() }
+
+    suspend fun run(ctx: android.content.Context, uri: Uri): Outcome {
+        val key = Graph.prefs.apiKey
+        if (key.isNullOrBlank()) return Outcome.Msg("Avval Sozlamalarda Gemini API kalitini kiriting.")
+        val jpeg = ImageUtil.prepare(ctx, uri) ?: return Outcome.Msg("Rasmni o'qib bo'lmadi.")
+        return when (val r = GeminiClient.analyze(jpeg, key, Graph.prefs.model)) {
+            is Analysis.Food -> {
+                val f = r.food
+                val m = Meal(0, today(), System.currentTimeMillis(), defaultMealType(), f.dish, f.grams, f.kcal, f.protein, f.fat, f.carbs, true)
+                val id = Graph.dao.addMeal(m)
+                Notify.scheduleWalk(ctx, id)
+                Outcome.Done(m.copy(id = id))
+            }
+            is Analysis.NotFood -> Outcome.Msg("Suratda ovqat topilmadi — kundalikka yozilmadi.")
+            is Analysis.Fail -> Outcome.Msg(GeminiParser.message(r))
+        }
+    }
+}
+
 @Composable
-fun HomeScreen(profile: Profile, norm: NormResult) {
+fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
     val ctx = LocalContext.current
     val meals by remember { Graph.dao.mealsOn(today()) }.collectAsState(initial = emptyList())
     var state by remember { mutableStateOf<PhotoState>(PhotoState.Idle) }
@@ -35,25 +56,15 @@ fun HomeScreen(profile: Profile, norm: NormResult) {
     var tipIdx by rememberSaveable { mutableIntStateOf((today() % 1000).toInt()) }
 
     fun analyze(uri: Uri) {
-        val key = Graph.prefs.apiKey
-        if (key.isNullOrBlank()) { state = PhotoState.Msg("Avval Sozlamalarda Gemini API kalitini kiriting."); return }
         state = PhotoState.Loading
         Graph.scope.launch {
-            val jpeg = ImageUtil.prepare(ctx, uri)
-            if (jpeg == null) { state = PhotoState.Msg("Rasmni o'qib bo'lmadi."); return@launch }
-            when (val r = GeminiClient.analyze(jpeg, key, Graph.prefs.model)) {
-                is Analysis.Food -> {
-                    val f = r.food
-                    val m = Meal(0, today(), System.currentTimeMillis(), defaultMealType(), f.dish, f.grams, f.kcal, f.protein, f.fat, f.carbs, true)
-                    val id = Graph.dao.addMeal(m)
-                    Notify.scheduleWalk(ctx, id)
-                    state = PhotoState.Done(m.copy(id = id))
-                }
-                is Analysis.NotFood -> state = PhotoState.Msg("Suratda ovqat topilmadi — kundalikka yozilmadi.")
-                is Analysis.Fail -> state = PhotoState.Msg(GeminiParser.message(r))
+            state = when (val o = PhotoFlow.run(ctx, uri)) {
+                is PhotoFlow.Outcome.Done -> PhotoState.Done(o.meal)
+                is PhotoFlow.Outcome.Msg -> PhotoState.Msg(o.text)
             }
         }
     }
+    LaunchedEffect(testUri) { if (testUri != null) analyze(testUri) }
     val take = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = camUri
         if (ok && u != null) analyze(u)

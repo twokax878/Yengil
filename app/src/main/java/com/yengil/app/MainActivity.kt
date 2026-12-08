@@ -27,11 +27,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.channel(this)
+        // Faqat debug-qurilmada: sinov uchun surat yo'lini intent orqali berish
+        val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val testUri = if (debuggable) intent.getStringExtra("test_photo")?.let { android.net.Uri.parse(it) } else null
         setContent {
             var theme by remember { mutableIntStateOf(Graph.prefs.theme) }
             val dark = when (theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
             MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
-                Surface(Modifier.fillMaxSize()) { Root(theme) { theme = it; Graph.prefs.theme = it } }
+                Surface(Modifier.fillMaxSize()) { Root(theme, testUri) { theme = it; Graph.prefs.theme = it } }
             }
         }
     }
@@ -42,7 +45,7 @@ class MainActivity : ComponentActivity() {
 private data class ProfileBox(val p: Profile?)
 
 @Composable
-fun Root(theme: Int, onTheme: (Int) -> Unit) {
+fun Root(theme: Int, testUri: android.net.Uri?, onTheme: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val box by remember { Graph.dao.profile().map { ProfileBox(it) } }.collectAsState(initial = null)
     val b = box
@@ -73,7 +76,7 @@ fun Root(theme: Int, onTheme: (Int) -> Unit) {
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                0 -> HomeScreen(profile, norm)
+                0 -> HomeScreen(profile, norm, testUri)
                 1 -> DiaryScreen(norm)
                 2 -> ActivityScreen(profile, norm)
                 3 -> HistoryScreen(profile, norm)

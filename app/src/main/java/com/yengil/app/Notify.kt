@@ -20,6 +20,7 @@ object Notify {
         Triple(2, 8, 15)
     )
     fun quiet(hour: Int) = hour >= 22 || hour < 8
+    var hourNow: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
 
     fun channel(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -78,7 +79,7 @@ object Notify {
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val kind = i.getIntExtra("kind", -1); val idx = i.getIntExtra("idx", 0)
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hour = Notify.hourNow()
         if (kind == 9) {
             if (Graph.prefs.walkNotify && !Notify.quiet(hour))
                 Notify.show(c, 9, "Yengil sayr vaqti", "Ovqatdan keyin 10–15 daqiqa tinch sayr qilish o'zingizni yengil his qilishga yordam beradi.")

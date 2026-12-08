@@ -32,8 +32,10 @@ object StepTracker : SensorEventListener {
     fun stop() { sm?.unregisterListener(this); started = false }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
-    override fun onSensorChanged(e: SensorEvent) {
-        val v = e.values[0]; val p = Graph.prefs; val today = LocalDate.now().toEpochDay()
+    override fun onSensorChanged(e: SensorEvent) = handle(e.values[0], LocalDate.now().toEpochDay())
+
+    fun handle(v: Float, today: Long) {
+        val p = Graph.prefs
         val last = p.stepLast
         p.stepLast = v
         if (last < 0) { p.stepDay = today; return }

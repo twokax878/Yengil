@@ -17,6 +17,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object GeminiClient {
+    var baseUrl = "https://generativelanguage.googleapis.com/v1beta"
     private const val PROMPT =
         "You are a nutrition assistant. Look at the photo. If it does NOT show food or a drink, return is_food=false. " +
         "Otherwise estimate the whole visible portion as ONE entry: dish_name (short, in Uzbek Latin script, e.g. \"Osh\", \"Olma\"), " +
@@ -41,7 +42,7 @@ object GeminiClient {
 
     suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis = withContext(Dispatchers.IO) {
         try {
-            val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            val c = URL("$baseUrl/models/$model:generateContent")
                 .openConnection() as HttpURLConnection
             c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
