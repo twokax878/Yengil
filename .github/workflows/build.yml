@@ -16,7 +16,7 @@ jobs:
           ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            msg=$(grep -E '^e: |error:|FAILED|What went wrong|Caused by|Execution failed|^> ' build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            msg=$(grep -E '^e: |error:|What went wrong|Caused by|FAILED' build.log | grep -v '^> Task' | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=BUILD FAILED::$msg"
           fi
           exit $code
