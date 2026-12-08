@@ -141,7 +141,7 @@ class UiTest {
         tag("editProfile"); waitText("Tanishamiz"); w("next"); waitText("Tana o'lchamlari")
         slider("goal", 60f); w("next"); w("next"); waitText("Salomatlik"); w("start")
         waitText("→ 60.0 kg")
-        tag("wipe"); tag("wipeOk")
+        tag("wipe"); w("wipeOk")
         waitText("Tanishamiz")
         assertNull(Graph.prefs.apiKey); assertNull(runBlocking { Graph.dao.profileOnce() })
     }
