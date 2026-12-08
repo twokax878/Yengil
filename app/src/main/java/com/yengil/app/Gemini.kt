@@ -41,20 +41,24 @@ object GeminiClient {
         .toString()
 
     const val FALLBACK_MODEL = "gemini-flash-lite-latest"
-    val FALLBACKS = listOf(FALLBACK_MODEL, "gemini-3.8-flash")
-    var retryDelayMs = 2000L
+    val FALLBACKS = listOf(FALLBACK_MODEL, "gemini-3.1-flash-lite", "gemini-3.7-flash", "gemini-3.8-flash")
+    var maxTotalMs = 100_000L
+    var retryDelayMs = 1500L
     @Volatile var lastModelUsed = ""
 
     /** Server band (5xx) yoki javob kechiksa — keyingi zaxira modelga o'tadi. */
-    suspend fun analyze(jpeg: ByteArray, key: String, model: String): Analysis {
-        val models = (listOf(model) + FALLBACKS).distinct()
+    suspend fun analyze(jpeg: ByteArray, key: String, model: String, progress: ((Int) -> Unit)? = null): Analysis {
+        val chain = (listOf(model) + FALLBACKS).distinct()
+        val attempts = chain + chain // ikki aylanish
+        val t0 = System.currentTimeMillis()
         var r: Analysis = Analysis.Fail(Analysis.Kind.OTHER)
-        for ((i, m) in models.withIndex()) {
+        for ((i, m) in attempts.withIndex()) {
             lastModelUsed = m
+            progress?.invoke(i + 1)
             r = analyzeOnce(jpeg, key, m)
-            val retry = r is Analysis.Fail && (r.kind == Analysis.Kind.BUSY || (r.kind == Analysis.Kind.NO_INTERNET && i == 0))
-            if (!retry) return r
-            if (i < models.lastIndex) kotlinx.coroutines.delay(retryDelayMs * (i + 1))
+            val busy = r is Analysis.Fail && (r.kind == Analysis.Kind.BUSY || (r.kind == Analysis.Kind.NO_INTERNET && i == 0))
+            if (!busy || i == attempts.lastIndex || System.currentTimeMillis() - t0 > maxTotalMs) return r
+            kotlinx.coroutines.delay(retryDelayMs)
         }
         return r
     }
@@ -63,7 +67,7 @@ object GeminiClient {
         try {
             val c = URL("$baseUrl/models/$model:generateContent")
                 .openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 30000; c.doOutput = true
+            c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 25000; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("x-goog-api-key", key)
             c.outputStream.use { it.write(buildBody(jpeg).toByteArray()) }

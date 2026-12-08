@@ -79,7 +79,7 @@ class LogicTest {
             assertEquals(Analysis.Kind.QUOTA, (GeminiClient.analyze(jpg, "K", "m") as Analysis.Fail).kind)
             s.code = 503; s.body = """{"error":{"message":"high demand"}}"""; s.hits = 0; s.models.clear(); GeminiClient.retryDelayMs = 0
             assertEquals(Analysis.Kind.BUSY, (GeminiClient.analyze(jpg, "K", "m1") as Analysis.Fail).kind)
-            assertEquals("3 model: asosiy + 2 zaxira", 3, s.hits); assertTrue(s.models.last().contains("gemini-3.8-flash")); assertTrue(s.models[1].contains(GeminiClient.FALLBACK_MODEL))
+            assertEquals("5 model x 2 aylanish", 10, s.hits); assertTrue(s.models.last().contains("gemini-3.8-flash")); assertTrue(s.models[1].contains(GeminiClient.FALLBACK_MODEL))
             s.hits = 0; s.code = 200; s.body = FakeGemini.wrap(FakeGemini.FOOD)
             assertTrue(GeminiClient.analyze(jpg, "K", "m1") is Analysis.Food); assertEquals(1, s.hits)
             s.code = 200; s.body = "garbage"

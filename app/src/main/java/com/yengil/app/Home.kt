@@ -32,18 +32,18 @@ import kotlin.math.roundToInt
 private sealed class PhotoState {
     object Idle : PhotoState()
     object Loading : PhotoState()
-    data class Msg(val text: String) : PhotoState()
+    data class Msg(val text: String, val retry: Boolean = false) : PhotoState()
     data class Done(val meal: Meal) : PhotoState()
 }
 
 object PhotoFlow {
-    sealed class Outcome { data class Done(val meal: Meal) : Outcome(); data class Msg(val text: String) : Outcome() }
+    sealed class Outcome { data class Done(val meal: Meal) : Outcome(); data class Msg(val text: String, val retry: Boolean = false) : Outcome() }
 
-    suspend fun run(ctx: android.content.Context, uri: Uri): Outcome {
+    suspend fun run(ctx: android.content.Context, uri: Uri, progress: ((Int) -> Unit)? = null): Outcome {
         val key = Graph.prefs.effectiveKey
         if (key.isNullOrBlank()) return Outcome.Msg("Avval Sozlamalarda Gemini API kalitini kiriting.")
         val jpeg = ImageUtil.prepare(ctx, uri) ?: return Outcome.Msg("Rasmni o'qib bo'lmadi.")
-        return when (val r = GeminiClient.analyze(jpeg, key, Graph.prefs.model)) {
+        return when (val r = GeminiClient.analyze(jpeg, key, Graph.prefs.model, progress)) {
             is Analysis.Food -> {
                 val f = r.food
                 val m = Meal(0, today(), System.currentTimeMillis(), defaultMealType(), f.dish, f.grams, f.kcal, f.protein, f.fat, f.carbs, true)
@@ -52,7 +52,8 @@ object PhotoFlow {
                 Outcome.Done(m.copy(id = id))
             }
             is Analysis.NotFood -> Outcome.Msg("Suratda ovqat topilmadi — kundalikka yozilmadi.")
-            is Analysis.Fail -> Outcome.Msg(if (r.kind == Analysis.Kind.NO_INTERNET && !Net.online(ctx)) "Internet yo'q. Ulanishni tekshiring." else GeminiParser.message(r))
+            is Analysis.Fail -> Outcome.Msg(if (r.kind == Analysis.Kind.NO_INTERNET && !Net.online(ctx)) "Internet yo'q. Ulanishni tekshiring." else GeminiParser.message(r),
+                retry = r.kind in listOf(Analysis.Kind.BUSY, Analysis.Kind.NO_INTERNET, Analysis.Kind.OTHER, Analysis.Kind.BAD_RESPONSE))
         }
     }
 }
@@ -70,14 +71,16 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
     var editing by remember { mutableStateOf<Meal?>(null) }
     var tipIdx by rememberSaveable { mutableIntStateOf((today() % 1000).toInt()) }
 
+    var lastUri by remember { mutableStateOf<Uri?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     fun analyze(uri: Uri) {
+        lastUri = uri; attempt = 0
         state = PhotoState.Loading
-        thumb = null
         Graph.scope.launch {
-            thumb = ImageUtil.thumb(ctx, uri)
-            state = when (val o = PhotoFlow.run(ctx, uri)) {
+            if (thumb == null || state == PhotoState.Loading) thumb = ImageUtil.thumb(ctx, uri)
+            state = when (val o = PhotoFlow.run(ctx, uri) { attempt = it }) {
                 is PhotoFlow.Outcome.Done -> PhotoState.Done(o.meal)
-                is PhotoFlow.Outcome.Msg -> PhotoState.Msg(o.text)
+                is PhotoFlow.Outcome.Msg -> PhotoState.Msg(o.text, o.retry)
             }
         }
     }
@@ -135,9 +138,13 @@ fun HomeScreen(profile: Profile, norm: NormResult, testUri: Uri? = null) {
                 }
                 when (val s = state) {
                     PhotoState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 4.dp); Text("Tahlil qilinmoqda…", fontWeight = FontWeight.SemiBold)
+                        CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 4.dp); Text("Tahlil qilinmoqda…" + if (attempt > 1) " ($attempt)" else "", fontWeight = FontWeight.SemiBold)
                     }
-                    is PhotoState.Msg -> Text(s.text, color = RedC, fontWeight = FontWeight.Medium)
+                    is PhotoState.Msg -> {
+                        Text(s.text, color = RedC, fontWeight = FontWeight.Medium)
+                        val u = lastUri
+                        if (s.retry && u != null) BigBtn("🔄  Qayta urinish", { analyze(u) }, Modifier.fillMaxWidth().tag("retry"))
+                    }
                     is PhotoState.Done -> {
                         val m = s.meal
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
